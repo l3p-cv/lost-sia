@@ -936,7 +936,76 @@ useEffect(() => {
     }
   }
 
-  const onAnnoAction = (annotation: Annotation, canvasAction: CanvasAction) => {
+  /** Double-click: cycle the selection through ALL annotations under the cursor position,
+   *  ordered by area ASCENDING (innermost first), wrapping at the top back to the smallest.
+   *  A fresh double-click has the topmost (usually largest) annotation selected, so the
+   *  wrap lands directly on the innermost annotation — one click to the core, then peel outward.
+   *  Uses BASE z-order only — the render-only raise-on-select never influences the cycle.
+   *  No extra cycle state: the current selection IS the state (click #1 of the double-click
+   *  always re-selected the topmost annotation at this position). */
+  const handleCycleSelectionRequest = (e?: React.MouseEvent) => {
+    if (e === undefined) return
+    // no cycling while a popup is open, other annos are hidden, or a polygon operation runs
+    if (isLabelInputVisible) return
+    if (isPolygonSelectionMode) return
+    if (editorMode !== EditorModes.VIEW) return
+
+    // position in the same coordinate system as the scaled annotation coordinates
+    // (same conversion the tool children use — BBox.tsx:106-121, svgTranslation=centeredSvgTranslation)
+    const mouseStagePosition = mouse.getAntiScaledMouseStagePosition(
+      e,
+      pageToStageOffset,
+      svgScale,
+      centeredSvgTranslation,
+    )
+    // tolerance for line strokes / point markers (rendered sizes are scale-corrected)
+    const tolerance = Math.max(uiConfig.strokeWidth, uiConfig.nodeRadius) / svgScale
+
+    // ALL annotations containing the point, sorted by area ASCENDING (innermost first).
+    // points and lines have no area -> count as 0 -> innermost. ties -> internalId (deterministic).
+    const candidates = scaledAnnotations
+      .filter((a) =>
+        transform.isPointInAnnotation(mouseStagePosition, a.coordinates, a.type, tolerance),
+      )
+      .map((a) => ({
+        anno: a,
+        area:
+          transform.getAreaInImagePx(
+            transform.convertStageCoordinatesToImage(a.coordinates, imageToStageFactor),
+            a.type,
+          ) ?? 0,
+      }))
+      .sort((a, b) => a.area - b.area || a.anno.internalId - b.anno.internalId)
+      .map((c) => c.anno)
+    if (candidates.length === 0) return
+
+    // the currently selected annotation, if it is part of this stack
+    const selectedIndex = selectedAnnotation
+      ? candidates.findIndex((a) => a.internalId === selectedAnnotation.internalId)
+      : -1
+
+    // step to the NEXT-LARGER annotation, wrap at the top back to the smallest.
+    // fresh entry (topmost selected) wraps straight to the innermost.
+    const nextIndex = selectedIndex === -1 ? 0 : (selectedIndex + 1) % candidates.length
+
+    // select the original (percentaged-space) annotation — same path as Tab cycling (traverseAnnos, line 307)
+    const nextAnno = annotations.find(
+      (a) => a.internalId === candidates[nextIndex].internalId,
+    )
+    if (nextAnno !== undefined) onSelectAnnotation(nextAnno)
+    // nothing underneath at this position — keep the current selection
+  }
+
+  const onAnnoAction = (
+    annotation: Annotation,
+    canvasAction: CanvasAction,
+    e?: React.MouseEvent,
+  ) => {
+    if (canvasAction === CanvasAction.ANNO_CYCLE_SELECTION) {
+      handleCycleSelectionRequest(e)
+      return
+    }
+
     if (canvasAction !== CanvasAction.ANNO_SELECTED) {
       console.log('Unknown Canvas Action:', canvasAction)
       return
@@ -1114,12 +1183,6 @@ useEffect(() => {
     )
   }
 
-  // calculate the center of the canvas in page coordinates
-  const junkTextStart: Vector2 = {
-    x: pageToCanvasOffset.x + canvasSize.x / 2,
-    y: pageToCanvasOffset.y + canvasSize.y / 2,
-  }
-
   return (
     <div
       ref={canvasRef}
@@ -1199,8 +1262,8 @@ useEffect(() => {
         <div
           style={{
             position: 'absolute',
-            left: junkTextStart.x,
-            top: junkTextStart.y,
+            left: '50%',
+            top: '50%',
             transform: 'translate(-50%, -50%)',
             textAlign: 'center',
             color: 'white',

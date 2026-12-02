@@ -25,7 +25,7 @@ type AnnotationComponentProps = {
   isDisabled?: boolean
   onFinishAnnoCreate: (fullyCreatedAnnotation: Annotation) => void
   onLabelIconClicked: (markerPosition: Point) => void
-  onAction?: (annotation: Annotation, canvasAction: CanvasAction) => void
+  onAction?: (annotation: Annotation, canvasAction: CanvasAction, e?: React.MouseEvent) => void
   onAnnoChanged?: (annotation: Annotation) => void
   onAnnotationModeChange?: (annotationMode: AnnotationMode) => void
   onNotification?: (notification: SIANotification) => void
@@ -270,7 +270,24 @@ const AnnotationComponent = ({
       // onContextMenu={(e) => this.onContextMenu(e)}
       onClick={(e) => {
         e.stopPropagation()
+        if (
+          e.altKey &&
+          e.detail === 1 &&
+          ![AnnotationMode.CREATE, AnnotationMode.ADD].includes(annotationMode) &&
+          !isDisabled
+        ) {
+          onAction(scaledAnnotation, CanvasAction.ANNO_CYCLE_SELECTION, e)
+          return
+        }
         onAction(scaledAnnotation, CanvasAction.ANNO_SELECTED)
+      }}
+      onDoubleClick={(e) => {
+        // double-click cycles to annotations underneath (handled in Canvas.onAnnoAction)
+        if (e.altKey) return
+        if ([AnnotationMode.CREATE, AnnotationMode.ADD].includes(annotationMode)) return
+        if (isDisabled) return
+        e.stopPropagation()
+        onAction(scaledAnnotation, CanvasAction.ANNO_CYCLE_SELECTION, e)
       }}
     >
       {!isDragging && annotationMode !== AnnotationMode.CREATE && (
