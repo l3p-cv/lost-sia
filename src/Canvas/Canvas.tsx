@@ -56,7 +56,7 @@ type CanvasProps = {
   // onKeyUp?: (e) => void | undefined;
   onAnnoCreated: (createdAnno: Annotation) => void
   onAnnoCreationFinished: (createdAnno: Annotation, hasAnnotationExisted: boolean) => void
-  onAnnoCreationRejected?: (rejectedAnnotation : Annotation) => void
+  onAnnoCreationRejected?: (rejectedAnnotation: Annotation) => void
   onPolygonOperationInterrupted?: () => void
   onAnnoChanged: (changedAnno: Annotation) => void
   onAnnoEditing: (annoToEdit: Annotation) => void
@@ -166,20 +166,20 @@ const Canvas = ({
   const imageRef = useRef(null)
 
   // natural (source) image size — measured once per image.
-// imgSize is the RENDERED size and drifts on window resizes; the
-// minimalArea check must not depend on the current window size.
-const naturalImgSizeRef = useRef<Vector2 | undefined>(undefined)
-useEffect(() => {
+  // imgSize is the RENDERED size and drifts on window resizes; the
+  // minimalArea check must not depend on the current window size.
+  const naturalImgSizeRef = useRef<Vector2 | undefined>(undefined)
+  useEffect(() => {
     if (image === undefined) {
-        naturalImgSizeRef.current = undefined
-        return
+      naturalImgSizeRef.current = undefined
+      return
     }
     const img = new Image()
     img.onload = () => {
-        naturalImgSizeRef.current = { x: img.naturalWidth, y: img.naturalHeight }
+      naturalImgSizeRef.current = { x: img.naturalWidth, y: img.naturalHeight }
     }
     img.src = image
-}, [image])
+  }, [image])
 
   // returns the aspect ratio of the largest image size fitting onto the canvas without changing the aspect ratio
   const getFittedImageScale = (imgSize: Vector2, svgSize: Vector2): number => {
@@ -356,7 +356,6 @@ useEffect(() => {
   }
 
   const pasteAnnotation = () => {
-
     if (warnIfPolygonOperationActive()) return
 
     const clipboardAnnotation: string | null = localStorage.getItem(
@@ -444,7 +443,8 @@ useEffect(() => {
         }
         break
       case KeyAction.DELETE_ANNO:
-        if (selectedAnnotation && allowedTools.delete !== false) onShouldDeleteAnno(selectedAnnotation.internalId)
+        if (selectedAnnotation && allowedTools.delete !== false)
+          onShouldDeleteAnno(selectedAnnotation.internalId)
         break
       // case KeyAction.TOGGLE_ANNO_COMMENT_INPUT:
       //   console.log("KeyAction TODO: TOGGLE_ANNO_COMMENT_INPUT");
@@ -497,8 +497,7 @@ useEffect(() => {
         break
       case KeyAction.RECREATE_ANNO:
         if (warnIfPolygonOperationActive()) return
-        if (!annotationSettings.canEdit || !annotationSettings.canCreate)
-          return
+        if (!annotationSettings.canEdit || !annotationSettings.canCreate) return
         console.log('KeyAction TODO: RECREATE_ANNO')
         editSelectedAnnotation()
         break
@@ -723,16 +722,16 @@ useEffect(() => {
   }
 
   const getAreaInNaturalImagePx = (
-      percentagedCoordinates: Point[],
-      type: AnnotationTool,
+    percentagedCoordinates: Point[],
+    type: AnnotationTool,
   ): number | undefined => {
-      const naturalSize = naturalImgSizeRef.current
-      // fail open while the natural size has not been measured yet
-      if (naturalSize === undefined) return undefined
-      return transform.getAreaInImagePx(
-          transform.convertPercentagedCoordinatesToImage(percentagedCoordinates, naturalSize),
-          type,
-      )
+    const naturalSize = naturalImgSizeRef.current
+    // fail open while the natural size has not been measured yet
+    if (naturalSize === undefined) return undefined
+    return transform.getAreaInImagePx(
+      transform.convertPercentagedCoordinatesToImage(percentagedCoordinates, naturalSize),
+      type,
+    )
   }
 
   const getAreaBelowMinimalArea = (
@@ -760,20 +759,20 @@ useEffect(() => {
   /** Warns when a polygon operation is active and an annotation-creating
    * action was attempted. Returns true when the caller must abort. */
   const warnIfPolygonOperationActive = (): boolean => {
-      if (!isPolygonSelectionMode) return false
+    if (!isPolygonSelectionMode) return false
 
-      onNotification({
-        title: 'Warning',
-        message: 'Please select existing polygons to perform the operation',
-        type: NotificationType.WARNING,
-      })
-      onPolygonOperationInterrupted()
-      return true
+    onNotification({
+      title: 'Warning',
+      message: 'Please select existing polygons to perform the operation',
+      type: NotificationType.WARNING,
+    })
+    onPolygonOperationInterrupted()
+    return true
   }
 
   const onFinishCreateAnno = (fullyCreatedAnnotation: Annotation) => {
     setEditorMode(EditorModes.VIEW)
-    
+
     // convert the coordinates from our local scaled sytem into the percentaged one
     const percentagedCoordinates = transform.convertStageCoordinatesToPercentaged(
       fullyCreatedAnnotation.coordinates,
@@ -965,7 +964,12 @@ useEffect(() => {
     // points and lines have no area -> count as 0 -> innermost. ties -> internalId (deterministic).
     const candidates = scaledAnnotations
       .filter((a) =>
-        transform.isPointInAnnotation(mouseStagePosition, a.coordinates, a.type, tolerance),
+        transform.isPointInAnnotation(
+          mouseStagePosition,
+          a.coordinates,
+          a.type,
+          tolerance,
+        ),
       )
       .map((a) => ({
         anno: a,
@@ -1043,13 +1047,8 @@ useEffect(() => {
     if (annotation.status !== AnnotationStatus.CREATING) {
       const minimalArea = Number(annotationSettings.minimalArea) || 0
       if (minimalArea > 0) {
-        const newArea = getAreaInNaturalImagePx(
-          percentagedCoordinates,
-          annotation.type,
-        )
-        const storedAnno = annotations.find(
-          (a) => a.internalId === annotation.internalId,
-        )
+        const newArea = getAreaInNaturalImagePx(percentagedCoordinates, annotation.type)
+        const storedAnno = annotations.find((a) => a.internalId === annotation.internalId)
         const storedArea = storedAnno
           ? getAreaInNaturalImagePx(storedAnno.coordinates, storedAnno.type)
           : undefined
@@ -1182,7 +1181,6 @@ useEffect(() => {
       />
     )
   }
-
 
   return (
     <div
