@@ -1183,11 +1183,6 @@ useEffect(() => {
     )
   }
 
-  // calculate the center of the canvas in page coordinates
-  const junkTextStart: Vector2 = {
-    x: pageToCanvasOffset.x + canvasSize.x / 2,
-    y: pageToCanvasOffset.y + canvasSize.y / 2,
-  }
 
   return (
     <div
